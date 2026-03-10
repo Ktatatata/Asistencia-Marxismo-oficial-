@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>AsistenciaQR</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Figtree:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --navy:#0b1d3a;--navy2:#132547;--blue:#1a56db;--blue-lt:#3b82f6;
+  --accent:#f59e0b;--accent2:#fbbf24;--white:#ffffff;
+  --gray-50:#f8fafc;--gray-100:#f1f5f9;--gray-200:#e2e8f0;
+  --gray-300:#cbd5e1;--gray-400:#94a3b8;--gray-500:#64748b;
+  --gray-700:#334155;--gray-900:#0f172a;
+  --green:#10b981;--red:#ef4444;
+  --radius:12px;--shadow:0 4px 24px rgba(11,29,58,.10);--shadow-lg:0 12px 40px rgba(11,29,58,.18);
+}
+html,body{height:100%;font-family:'Figtree',sans-serif;background:var(--gray-50);color:var(--gray-900);}
+.hidden{display:none !important;}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:8px;font-family:'Figtree',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;border:none;transition:all .18s ease;text-decoration:none;white-space:nowrap;}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--blue);color:#fff;}.btn-primary:hover{background:#1648c8;box-shadow:0 4px 16px rgba(26,86,219,.35);}
+.btn-accent{background:var(--accent);color:var(--navy);}.btn-accent:hover{background:var(--accent2);}
+.btn-ghost{background:transparent;color:var(--blue);border:1.5px solid var(--blue);}.btn-ghost:hover{background:#eff6ff;}
+.btn-danger{background:#fee2e2;color:var(--red);border:1.5px solid #fecaca;}.btn-danger:hover{background:#fecaca;}
+.btn-success{background:var(--green);color:#fff;}.btn-success:hover{background:#059669;}
+.btn-sm{padding:6px 12px;font-size:.8rem;}.btn-lg{padding:14px 28px;font-size:1rem;}
+.btn-icon{padding:8px;border-radius:8px;background:transparent;border:none;cursor:pointer;color:var(--gray-500);transition:all .18s;}
+.btn-icon:hover{background:var(--gray-100);color:var(--gray-700);}
+input,select,textarea{width:100%;padding:11px 14px;border:1.5px solid var(--gray-200);border-radius:8px;font-family:'Figtree',sans-serif;font-size:.95rem;background:#fff;color:var(--gray-900);transition:border-color .18s,box-shadow .18s;outline:none;}
+input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,86,219,.12);}
+label{display:block;font-size:.85rem;font-weight:600;color:var(--gray-700);margin-bottom:6px;}
+.form-group{margin-bottom:16px;}
+
+/* ── SETUP ── */
+#setup-view{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(145deg,var(--navy) 0%,var(--navy2) 100%);}
+.setup-card{background:#fff;border-radius:20px;padding:40px 36px;width:100%;max-width:540px;box-shadow:var(--shadow-lg);animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.setup-logo{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--navy);display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.setup-logo span{color:var(--accent);}
+.setup-card h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--navy);margin-bottom:6px;}
+.setup-card .subtitle{color:var(--gray-500);font-size:.88rem;margin-bottom:24px;line-height:1.5;}
+.steps{display:flex;flex-direction:column;gap:0;margin-bottom:24px;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden;}
+.step{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--gray-100);}
+.step:last-child{border-bottom:none;}
+.step-n{background:var(--navy);color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;flex-shrink:0;margin-top:2px;}
+.step-t{font-size:.84rem;color:var(--gray-700);line-height:1.55;}
+.step-t b{color:var(--navy);}
+.step-t a{color:var(--blue);text-decoration:none;}.step-t a:hover{text-decoration:underline;}
+.divider{height:1px;background:var(--gray-100);margin:20px 0;}
+.cfg-input{font-family:monospace;font-size:.82rem;}
+#setup-error{background:#fee2e2;border:1px solid #fecaca;color:#7f1d1d;padding:10px 14px;border-radius:8px;font-size:.84rem;margin-top:12px;}
+
+/* ── TEACHER ── */
+#teacher-view{min-height:100vh;display:flex;flex-direction:column;}
+.t-header{background:var(--navy);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:64px;box-shadow:0 2px 12px rgba(0,0,0,.2);}
+.logo{font-family:'Playfair Display',serif;font-size:1.4rem;color:#fff;letter-spacing:-.5px;display:flex;align-items:center;gap:10px;}
+.logo span{color:var(--accent);}
+.header-right{display:flex;align-items:center;gap:12px;}
+.date-pill{background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);padding:6px 14px;border-radius:20px;font-size:.82rem;font-weight:500;}
+.fb-badge{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.8);padding:5px 12px;border-radius:20px;font-size:.75rem;font-weight:600;display:flex;align-items:center;gap:5px;}
+.fb-dot{width:7px;height:7px;border-radius:50%;background:#94a3b8;transition:background .3s;}
+.fb-dot.on{background:#4ade80;animation:pdot 2s infinite;}
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.4}}
+.t-main{flex:1;display:grid;grid-template-columns:380px 1fr;overflow:hidden;}
+.t-left{background:#fff;border-right:1px solid var(--gray-200);padding:24px;display:flex;flex-direction:column;gap:20px;overflow-y:auto;}
+.panel-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--gray-400);margin-bottom:4px;}
+.section-card{background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius);padding:18px;}
+.qr-zone{background:var(--navy);border-radius:var(--radius);padding:24px;display:flex;flex-direction:column;align-items:center;gap:16px;}
+.qr-label-txt{color:rgba(255,255,255,.6);font-size:.82rem;font-weight:500;text-align:center;}
+.qr-box{width:200px;height:200px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.qr-ph{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--gray-400);}
+.qr-ph svg{opacity:.3;}
+.qr-ph span{font-size:.8rem;}
+#qr-display canvas,#qr-display img{width:200px !important;height:200px !important;}
+.sess-info{text-align:center;color:#fff;}
+.si-course{font-family:'Playfair Display',serif;font-size:1.1rem;}
+.si-date{font-size:.82rem;color:rgba(255,255,255,.55);margin-top:2px;}
+.sess-badge{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.5);font-size:.7rem;font-family:monospace;padding:4px 10px;border-radius:4px;}
+.t-right{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;}
+.t-rh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.t-rh h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--navy);}
+.counter-strip{display:flex;gap:12px;}
+.cc{flex:1;background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);padding:16px;text-align:center;}
+.cc-num{font-family:'Playfair Display',serif;font-size:2rem;color:var(--navy);line-height:1;}
+.cc-label{font-size:.75rem;color:var(--gray-400);margin-top:4px;font-weight:500;text-transform:uppercase;letter-spacing:.8px;}
+.cc.active .cc-num{color:var(--green);}
+.search-bar{position:relative;}
+.search-bar input{padding-left:38px;}
+.s-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--gray-400);}
+.at-table{background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden;}
+.at-head{display:grid;grid-template-columns:36px 1fr 130px 100px 80px 76px;padding:12px 16px;background:var(--navy);color:rgba(255,255,255,.7);font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.8px;gap:8px;}
+.at-row{display:grid;grid-template-columns:36px 1fr 130px 100px 80px 76px;padding:13px 16px;border-bottom:1px solid var(--gray-100);align-items:center;gap:8px;transition:background .15s;}
+.at-row:last-child{border-bottom:none;}
+.at-row:hover{background:var(--gray-50);}
+.at-row.editing{background:#eff6ff;}
+.at-n{color:var(--gray-400);font-size:.82rem;font-weight:600;}
+.at-name-cell{font-weight:600;color:var(--gray-900);font-size:.9rem;}
+.at-mat{display:block;font-size:.75rem;color:var(--gray-500);font-weight:400;}
+.at-cell{font-size:.82rem;color:var(--gray-600);}
+.at-acts{display:flex;gap:4px;justify-content:flex-end;}
+.geo-yes{background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:600;}
+.geo-no{background:var(--gray-100);color:var(--gray-500);padding:2px 8px;border-radius:20px;font-size:.72rem;}
+.empty-state{padding:64px 24px;text-align:center;color:var(--gray-400);display:flex;flex-direction:column;align-items:center;gap:12px;}
+.empty-state svg{opacity:.25;}
+.empty-state h3{font-size:1rem;color:var(--gray-500);}
+.live-badge{display:inline-flex;align-items:center;gap:6px;background:#dcfce7;color:#16a34a;padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:600;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pdot 1.5s infinite;}
+
+/* ── GEO PANEL ── */
+.geo-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#fff;border:1.5px solid var(--gray-200);border-radius:8px;cursor:pointer;transition:border-color .18s;}
+.geo-row:hover{border-color:var(--blue);}
+.geo-row.on{border-color:var(--blue);background:#eff6ff;}
+.geo-lbl{font-size:.88rem;font-weight:600;color:var(--gray-700);display:flex;align-items:center;gap:8px;}
+.sw{width:40px;height:22px;background:var(--gray-300);border-radius:11px;position:relative;transition:background .2s;flex-shrink:0;}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.sw.on{background:var(--blue);}
+.sw.on::after{transform:translateX(18px);}
+.geo-cfg{display:flex;flex-direction:column;gap:10px;margin-top:10px;}
+.geo-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;font-size:.78rem;font-weight:600;}
+.geo-pill.ok{background:#dcfce7;color:#15803d;}
+.geo-pill.err{background:#fee2e2;color:#b91c1c;}
+.geo-pill.idle{background:var(--gray-100);color:var(--gray-500);}
+.geo-pill.loading{background:#eff6ff;color:var(--blue);}
+.gdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.gdot.ok{background:var(--green);}
+.gdot.err{background:var(--red);}
+.gdot.idle{background:var(--gray-400);}
+.gdot.blink{background:var(--blue);animation:pdot 1s infinite;}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(11,29,58,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px;backdrop-filter:blur(3px);animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:#fff;border-radius:16px;padding:32px;width:100%;max-width:440px;box-shadow:var(--shadow-lg);animation:slideUp .25s ease;}
+.modal h3{font-family:'Playfair Display',serif;font-size:1.3rem;margin-bottom:20px;color:var(--navy);}
+.modal-footer{display:flex;gap:10px;margin-top:24px;}
+
+/* ── QR FULL ── */
+#qr-full{position:fixed;inset:0;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2000;gap:28px;animation:fadeIn .2s ease;}
+.qr-full-title{font-family:'Playfair Display',serif;font-size:1.6rem;color:#fff;text-align:center;}
+.qr-full-title span{color:var(--accent);}
+#qr-full-box{background:#fff;padding:24px;border-radius:16px;box-shadow:0 0 60px rgba(255,255,255,.15);}
+#qr-full-box canvas,#qr-full-box img{width:280px !important;height:280px !important;}
+.qr-full-sub{color:rgba(255,255,255,.5);font-size:.85rem;text-align:center;}
+.close-btn{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.1);border:none;border-radius:50%;width:44px;height:44px;cursor:pointer;color:#fff;font-size:1.2rem;display:flex;align-items:center;justify-content:center;transition:background .2s;}
+.close-btn:hover{background:rgba(255,255,255,.2);}
+
+/* ── STUDENT ── */
+#student-view{min-height:100vh;display:flex;flex-direction:column;background:linear-gradient(145deg,var(--navy) 0%,var(--navy2) 100%);align-items:center;justify-content:center;padding:24px;position:relative;overflow:hidden;}
+#student-view::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 70% 20%,rgba(26,86,219,.25) 0%,transparent 60%),radial-gradient(ellipse at 10% 80%,rgba(245,158,11,.1) 0%,transparent 50%);pointer-events:none;}
+.s-card{background:#fff;border-radius:20px;padding:40px 36px;width:100%;max-width:420px;box-shadow:var(--shadow-lg);position:relative;z-index:1;animation:slideUp .3s ease;}
+.s-logo{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--navy);display:flex;align-items:center;gap:8px;margin-bottom:28px;}
+.s-logo span{color:var(--accent);}
+.s-card h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--navy);margin-bottom:4px;}
+.s-sub{color:var(--gray-500);font-size:.9rem;margin-bottom:28px;}
+.sess-chip{background:var(--gray-100);border-radius:8px;padding:10px 14px;margin-bottom:24px;display:flex;gap:10px;}
+.sc-icon{color:var(--blue);flex-shrink:0;margin-top:1px;}
+.sc-course{font-weight:600;color:var(--navy);font-size:.85rem;}
+.sc-date{color:var(--gray-500);font-size:.78rem;margin-top:2px;}
+.s-submit-btn{width:100%;padding:14px;font-size:1rem;border-radius:10px;margin-top:8px;justify-content:center;}
+.s-success{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;animation:slideUp .3s ease;}
+.checkmark{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(16,185,129,.35);animation:popIn .4s cubic-bezier(.34,1.56,.64,1);}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+.s-success h2{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--navy);}
+.s-success p{color:var(--gray-500);font-size:.9rem;}
+.s-confirmed-name{font-weight:700;color:var(--navy);font-size:1.1rem;}
+.s-confirmed-time{font-size:.85rem;color:var(--gray-400);margin-top:4px;}
+.countdown{margin-top:20px;background:var(--gray-100);border-radius:8px;padding:10px 20px;font-size:.85rem;color:var(--gray-500);}
+.countdown b{color:var(--navy);}
+.geo-spinner{width:56px;height:56px;border-radius:50%;border:3px solid var(--gray-200);border-top-color:var(--blue);animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.s-geo-checking{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:20px 0;}
+.s-geo-blocked{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:10px 0;}
+.geo-block-icon{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#ef4444,#b91c1c);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(239,68,68,.3);animation:popIn .4s cubic-bezier(.34,1.56,.64,1);}
+.dist-badge{background:#fee2e2;border:1px solid #fecaca;color:#7f1d1d;padding:8px 16px;border-radius:8px;font-size:.85rem;font-weight:600;}
+.geo-ok-badge{background:#dcfce7;border:1px solid #a7f3d0;color:#065f46;padding:6px 14px;border-radius:20px;font-size:.78rem;font-weight:600;display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;}
+
+/* ── TOAST ── */
+#toast-cont{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:9999;}
+.toast{padding:12px 18px;border-radius:10px;font-size:.88rem;font-weight:500;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;animation:slideLeft .25s ease;max-width:320px;}
+@keyframes slideLeft{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+.t-ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;}
+.t-err{background:#fef2f2;color:#7f1d1d;border:1px solid #fecaca;}
+.t-info{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;}
+
+@media(max-width:900px){.t-main{grid-template-columns:1fr;}.t-left{border-right:none;border-bottom:1px solid var(--gray-200);}.at-head,.at-row{grid-template-columns:30px 1fr 90px 80px 60px 60px;}}
+@media(max-width:600px){.t-header{padding:0 16px;}.t-left,.t-right{padding:16px;}.at-head{display:none;}.at-row{grid-template-columns:1fr;gap:2px;}.at-n{display:none;}.setup-card,.s-card,.modal{padding:28px 20px;}.counter-strip{gap:8px;}}
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP ══ -->
+<div id="setup-view" class="hidden">
+  <div class="setup-card">
+    <div class="setup-logo"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Asistencia<span>QR</span></div>
+    <h2>Conectar Firebase</h2>
+    <p class="subtitle">Necesitas conectar Firebase (gratis) para que los registros del celular del alumno lleguen al computador del profesor en tiempo real.</p>
+    <div class="steps">
+      <div class="step"><div class="step-n">1</div><div class="step-t">Ve a <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> e inicia sesión con tu cuenta Google.</div></div>
+      <div class="step"><div class="step-n">2</div><div class="step-t">Clic en <b>"Crear un proyecto"</b>. Ponle cualquier nombre, desactiva Google Analytics y crea el proyecto.</div></div>
+      <div class="step"><div class="step-n">3</div><div class="step-t">En el menú izquierdo: <b>Compilación → Realtime Database → Crear base de datos</b>. Elige cualquier región y selecciona <b>"Modo de prueba"</b>.</div></div>
+      <div class="step"><div class="step-n">4</div><div class="step-t">Clic en el ícono <b>⚙️ Configuración del proyecto → General</b>. Baja a <b>"Tus apps"</b>, clic en <b>&lt;/&gt; Web</b>, registra la app y copia los datos de abajo en los campos siguientes.</div></div>
+    </div>
+    <div class="divider"></div>
+    <div class="form-group"><label>apiKey</label><input class="cfg-input" id="fb-apiKey" placeholder="AIzaSy..."></div>
+    <div class="form-group"><label>authDomain</label><input class="cfg-input" id="fb-authDomain" placeholder="mi-proyecto.firebaseapp.com"></div>
+    <div class="form-group"><label>databaseURL</label><input class="cfg-input" id="fb-databaseURL" placeholder="https://mi-proyecto-default-rtdb.firebaseio.com"></div>
+    <div class="form-group"><label>projectId</label><input class="cfg-input" id="fb-projectId" placeholder="mi-proyecto-abc12"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="Setup.connect()" id="setup-btn">
+      <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      Conectar y continuar
+    </button>
+    <div id="setup-error" class="hidden"></div>
+  </div>
+</div>
+
+<!-- ══ TEACHER ══ -->
+<div id="teacher-view" class="hidden">
+  <header class="t-header">
+    <div class="logo"><svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Asistencia<span>QR</span></div>
+    <div class="header-right">
+      <div class="fb-badge"><span class="fb-dot" id="fb-dot"></span><span id="fb-txt">Conectando…</span></div>
+      <div class="date-pill" id="header-date"></div>
+      <button class="btn btn-accent btn-sm" onclick="App.openAddModal()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Agregar</button>
+      <button class="btn-icon" title="Reconfigurar Firebase" onclick="Setup.reset()" style="color:rgba(255,255,255,.4)"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg></button>
+    </div>
+  </header>
+  <div class="t-main">
+    <aside class="t-left">
+      <div>
+        <p class="panel-title">Sesión de Clase</p>
+        <div class="section-card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="form-group" style="margin:0"><label>Curso</label><input type="text" id="inp-course" placeholder="Ej: Matemáticas 3A" value="Matemáticas 3A"></div>
+          <div class="form-group" style="margin:0"><label>Fecha</label><input type="date" id="inp-date"></div>
+          <div class="form-group" style="margin:0"><label>Sesión (opcional)</label><input type="text" id="inp-label" placeholder="Ej: Clase 5 – Álgebra"></div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="App.generateSession()"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Generar QR para esta clase</button>
+        </div>
+      </div>
+      <div>
+        <p class="panel-title">Código QR</p>
+        <div class="qr-zone">
+          <div class="qr-box" id="qr-display"><div class="qr-ph"><svg width="80" height="80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Sin sesión activa</span></div></div>
+          <div id="sess-info-display" class="sess-info hidden"><div class="si-course" id="si-course">—</div><div class="si-date" id="si-date">—</div></div>
+          <p class="qr-label-txt" id="qr-hint">Genera una sesión para mostrar el QR</p>
+          <code class="sess-badge hidden" id="sess-badge">—</code>
+          <div id="qr-acts" style="display:none;gap:8px;flex-wrap:wrap;justify-content:center">
+            <button class="btn btn-accent btn-sm" onclick="App.showFullscreen()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>Pantalla completa</button>
+            <button class="btn btn-ghost btn-sm" onclick="App.downloadQR()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Guardar QR</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="panel-title">Verificación GPS</p>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="geo-row" id="geo-row" onclick="App.toggleGeo()">
+            <span class="geo-lbl"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Requerir ubicación GPS</span>
+            <div class="sw" id="geo-sw"></div>
+          </div>
+          <div id="geo-cfg" class="geo-cfg hidden">
+            <div><label>Radio permitido</label>
+              <select id="geo-radius"><option value="30">30 m — salón pequeño</option><option value="50" selected>50 m — salón normal</option><option value="100">100 m — edificio</option><option value="200">200 m — campus</option></select>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div id="geo-pill" class="geo-pill idle"><span class="gdot idle" id="gdot"></span><span id="geo-txt">Sin ubicación</span></div>
+              <button class="btn btn-ghost btn-sm" id="geo-cap-btn" onclick="App.captureGeo()"><svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Capturar</button>
+            </div>
+            <p style="font-size:.75rem;color:var(--gray-400);line-height:1.4">Las coordenadas se codifican en el QR. El alumno debe estar dentro del radio para poder registrarse.</p>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="panel-title">Acciones</p>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-success" style="width:100%;justify-content:center" onclick="App.exportExcel()"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Descargar Excel</button>
+          <button class="btn btn-danger" style="width:100%;justify-content:center" onclick="App.clearSession()"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Limpiar sesión</button>
+        </div>
+      </div>
+    </aside>
+    <main class="t-right">
+      <div class="t-rh">
+        <div><h2>Lista de Asistencia</h2><div style="margin-top:6px"><span class="live-badge"><span class="live-dot"></span>Tiempo real · Firebase</span></div></div>
+        <button class="btn btn-ghost btn-sm" onclick="App.openAddModal()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Manual</button>
+      </div>
+      <div class="counter-strip">
+        <div class="cc active"><div class="cc-num" id="cnt-present">0</div><div class="cc-label">Presentes</div></div>
+        <div class="cc"><div class="cc-num" id="cnt-session">—</div><div class="cc-label">Sesión ID</div></div>
+        <div class="cc"><div class="cc-num" id="cnt-last">—</div><div class="cc-label">Último</div></div>
+      </div>
+      <div class="search-bar"><svg class="s-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="text" id="search-input" placeholder="Buscar alumno o matrícula…" oninput="App.renderTable()"></div>
+      <div class="at-table">
+        <div class="at-head"><div>#</div><div>Alumno</div><div>Matrícula</div><div>Hora</div><div>GPS</div><div></div></div>
+        <div id="at-body">
+          <div class="empty-state"><svg width="64" height="64" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><h3>Sin sesión activa</h3><p>Genera un QR para comenzar</p></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══ STUDENT ══ -->
+<div id="student-view" class="hidden">
+  <div class="s-card" id="s-card">
+    <div class="s-logo"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>Asistencia<span>QR</span></div>
+    <div id="s-geo-checking" class="hidden s-geo-checking">
+      <div class="geo-spinner"></div>
+      <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--navy)">Verificando ubicación…</h2>
+      <p style="color:var(--gray-500);font-size:.88rem">Acepta el permiso de ubicación en tu navegador</p>
+    </div>
+    <div id="s-geo-blocked" class="hidden s-geo-blocked">
+      <div class="geo-block-icon"><svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+      <h2 style="font-family:'Playfair Display',serif;color:var(--red)">Fuera del rango</h2>
+      <p style="color:var(--gray-500);font-size:.9rem">No estás en el lugar de la clase.</p>
+      <div class="dist-badge" id="s-dist-msg">—</div>
+      <p style="color:var(--gray-400);font-size:.8rem;margin-top:4px">Pide al profesor que te registre manualmente.</p>
+    </div>
+    <div id="s-geo-denied" class="hidden s-geo-blocked">
+      <div class="geo-block-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706)"><svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+      <h2 style="font-family:'Playfair Display',serif;color:var(--accent)">Permiso denegado</h2>
+      <p style="color:var(--gray-500);font-size:.9rem">Esta clase requiere verificación de ubicación.</p>
+      <p style="color:var(--gray-400);font-size:.82rem;background:var(--gray-100);padding:12px;border-radius:8px;line-height:1.5">Ve a <b>Configuración del navegador → Permisos → Ubicación</b>, permite este sitio y recarga la página.</p>
+    </div>
+    <div id="s-form" class="hidden">
+      <h2>Registrar asistencia</h2>
+      <p class="s-sub">Completa tus datos para marcar tu presencia</p>
+      <div class="sess-chip"><svg class="sc-icon" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><div><div class="sc-course" id="s-course">—</div><div class="sc-date" id="s-date">—</div></div></div>
+      <div class="form-group"><label>Nombre completo *</label><input type="text" id="s-name" placeholder="Tu nombre y apellido" autocomplete="name"></div>
+      <div class="form-group"><label>Matrícula / Nº de control</label><input type="text" id="s-mat" placeholder="Opcional" autocomplete="off"></div>
+      <button class="btn btn-primary s-submit-btn" onclick="App.submitAttendance()"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Marcar mi asistencia</button>
+    </div>
+    <div id="s-success" class="hidden s-success">
+      <div class="checkmark"><svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+      <h2>¡Asistencia registrada!</h2>
+      <div class="s-confirmed-name" id="s-conf-name">—</div>
+      <p>Tu presencia ha sido confirmada.</p>
+      <div class="s-confirmed-time" id="s-conf-time">—</div>
+      <div class="countdown">Esta ventana se cerrará en <b id="cd">8</b>s</div>
+    </div>
+  </div>
+</div>
+
+<!-- QR FULLSCREEN -->
+<div id="qr-full" class="hidden">
+  <button class="close-btn" onclick="App.closeFullscreen()">✕</button>
+  <div class="qr-full-title">Escanea para <span>registrar asistencia</span></div>
+  <div id="qr-full-box"></div>
+  <div class="qr-full-sub" id="qr-full-course">—</div>
+  <div class="qr-full-sub" id="qr-full-date">—</div>
+</div>
+
+<!-- MODAL -->
+<div id="add-modal" class="modal-overlay hidden" onclick="App.closeAddModal(event)">
+  <div class="modal">
+    <h3>Agregar alumno manualmente</h3>
+    <div class="form-group"><label>Nombre completo *</label><input type="text" id="modal-name" placeholder="Nombre y apellido"></div>
+    <div class="form-group"><label>Matrícula</label><input type="text" id="modal-mat" placeholder="Opcional"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" style="flex:1;justify-content:center" onclick="App.saveManual()">Guardar</button>
+      <button class="btn btn-ghost" onclick="App.closeAddModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-cont"></div>
+
+<script>
+/* ════════════════════════════════════════════
+   SETUP
+════════════════════════════════════════════ */
+const Setup = (() => {
+  const KEY = 'asisqr_fb';
+
+  function loadCfg(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch{ return null; } }
+  function saveCfg(c){ localStorage.setItem(KEY, JSON.stringify(c)); }
+
+  function initFB(cfg){
+    if(firebase.apps.length) firebase.apps.forEach(a=>a.delete());
+    firebase.initializeApp(cfg);
+  }
+
+  async function connect(){
+    const btn = document.getElementById('setup-btn');
+    const errEl = document.getElementById('setup-error');
+    errEl.classList.add('hidden');
+
+    const cfg = {
+      apiKey:      document.getElementById('fb-apiKey').value.trim(),
+      authDomain:  document.getElementById('fb-authDomain').value.trim(),
+      databaseURL: document.getElementById('fb-databaseURL').value.trim(),
+      projectId:   document.getElementById('fb-projectId').value.trim(),
+    };
+
+    if(!cfg.apiKey||!cfg.databaseURL||!cfg.projectId){
+      errEl.textContent='Completa al menos: apiKey, databaseURL y projectId.';
+      errEl.classList.remove('hidden'); return;
+    }
+    if(!cfg.databaseURL.startsWith('https://')){
+      errEl.textContent='El databaseURL debe comenzar con https://';
+      errEl.classList.remove('hidden'); return;
+    }
+
+    btn.disabled=true; btn.innerHTML='<span>Conectando…</span>';
+    try{
+      initFB(cfg);
+      await firebase.database().ref('__ping__').set(Date.now());
+      saveCfg(cfg);
+      document.getElementById('setup-view').classList.add('hidden');
+      App.init();
+    }catch(e){
+      errEl.textContent='Error de conexión: '+(e.message||e)+'. Verifica los datos.';
+      errEl.classList.remove('hidden');
+      btn.disabled=false;
+      btn.innerHTML='<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg> Conectar y continuar';
+    }
+  }
+
+  function reset(){
+    if(!confirm('¿Cambiar la configuración de Firebase?')) return;
+    localStorage.removeItem(KEY); location.reload();
+  }
+
+  function autoStart(){
+    const cfg = loadCfg();
+    if(!cfg) return false;
+    try{ initFB(cfg); return true; }catch{ localStorage.removeItem(KEY); return false; }
+  }
+
+  return { connect, reset, autoStart };
+})();
+
+/* ════════════════════════════════════════════
+   APP
+════════════════════════════════════════════ */
+const App = (() => {
+  const LS_SESS = 'asisqr_sess';
+  let S = {
+    mode:'teacher', sessId:null, sess:null, qrUrl:null,
+    attendees:[], liveRef:null, editId:null,
+    geoOn:false, tLat:null, tLng:null,
+    studentParams:{}, studentGeoOk:false,
+  };
+
+  const uid = ()=>Math.random().toString(36).slice(2,10).toUpperCase();
+  const ts  = ()=>{ const d=new Date(); return {
+    date:d.toLocaleDateString('es-MX',{year:'numeric',month:'2-digit',day:'2-digit'}),
+    time:d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),
+    ms:d.getTime()
+  };};
+  const fmtDate = iso=>{ if(!iso)return''; const[y,m,d]=iso.split('-'); return`${d}/${m}/${y}`; };
+  const esc = s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const db = ()=>firebase.database();
+
+  /* -- Toast -- */
+  function toast(msg,type='info'){
+    const c=document.getElementById('toast-cont');
+    const t=document.createElement('div');
+    t.className=`toast ${{success:'t-ok',error:'t-err',info:'t-info'}[type]||'t-info'}`;
+    t.innerHTML=`<span>${{success:'✓',error:'✗',info:'ℹ'}[type]}</span>${msg}`;
+    c.appendChild(t);
+    setTimeout(()=>{t.style.cssText='opacity:0;transform:translateX(100%);transition:all .3s'; setTimeout(()=>t.remove(),300);},3500);
+  }
+
+  /* -- Geo -- */
+  function haversine(a,b,c,d){
+    const R=6371000,r=x=>x*Math.PI/180,dL=r(c-a),dN=r(d-b);
+    const x=Math.sin(dL/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dN/2)**2;
+    return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+  }
+  function geoPos(){ return new Promise((res,rej)=>{
+    if(!navigator.geolocation){rej(new Error('NO_GPS'));return;}
+    navigator.geolocation.getCurrentPosition(
+      p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),
+      e=>rej(e),{enableHighAccuracy:true,timeout:12000,maximumAge:0}
+    );
+  });}
+
+  /* ─ INIT ─ */
+  function init(){
+    const p=new URLSearchParams(window.location.search);
+    if(p.get('view')==='student'){
+      S.mode='student';
+      S.studentParams={
+        sessId:p.get('s'), course:decodeURIComponent(p.get('c')||''),
+        date:decodeURIComponent(p.get('d')||''), label:decodeURIComponent(p.get('l')||''),
+        geoLat:p.get('lat')?parseFloat(p.get('lat')):null,
+        geoLng:p.get('lng')?parseFloat(p.get('lng')):null,
+        geoRad:p.get('rad')?parseInt(p.get('rad')):null,
+      };
+      showStudentView();
+    } else {
+      S.mode='teacher';
+      showTeacherView();
+    }
+  }
+
+  /* ─ TEACHER ─ */
+  function showTeacherView(){
+    document.getElementById('teacher-view').classList.remove('hidden');
+    document.getElementById('student-view').classList.add('hidden');
+    document.getElementById('inp-date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('header-date').textContent=
+      new Date().toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+    db().ref('.info/connected').on('value',snap=>{
+      const on=snap.val()===true;
+      document.getElementById('fb-dot').className='fb-dot'+(on?' on':'');
+      document.getElementById('fb-txt').textContent=on?'Firebase conectado':'Reconectando…';
+    });
+
+    const lastId=localStorage.getItem(LS_SESS);
+    if(lastId){
+      db().ref(`sessions/${lastId}`).once('value').then(snap=>{
+        const sess=snap.val();
+        if(sess){
+          S.sessId=lastId; S.sess=sess;
+          document.getElementById('inp-course').value=sess.course;
+          document.getElementById('inp-date').value=sess.dateIso;
+          if(sess.label) document.getElementById('inp-label').value=sess.label;
+          renderQR(buildURL(sess),sess);
+          updateSessUI(sess);
+          listenAttendees(lastId);
+        } else { renderTable(); }
+      });
+    } else { renderTable(); }
+  }
+
+  async function generateSession(){
+    const course=document.getElementById('inp-course').value.trim();
+    const dateIso=document.getElementById('inp-date').value;
+    const label=document.getElementById('inp-label').value.trim();
+    if(!course){toast('Ingresa el nombre del curso','error');return;}
+    if(!dateIso){toast('Selecciona la fecha','error');return;}
+    if(S.geoOn&&S.tLat===null){
+      toast('Capturando ubicación…','info');
+      await captureGeo();
+      if(S.tLat===null){toast('No se pudo obtener la ubicación GPS','error');return;}
+    }
+
+    // Check for existing session
+    const snap=await db().ref('sessions').orderByChild('course').equalTo(course).once('value');
+    let existId=null;
+    snap.forEach(c=>{ const v=c.val(); if(v.dateIso===dateIso&&v.label===label) existId=c.key; });
+
+    let sessId,sess;
+    if(existId){
+      sessId=existId;
+      sess=(await db().ref(`sessions/${sessId}`).once('value')).val();
+      toast('Sesión existente cargada','info');
+    } else {
+      sessId=uid();
+      sess={id:sessId,course,dateIso,label,created:Date.now(),
+        geoOn:S.geoOn,
+        geoLat:S.geoOn?S.tLat:null,geoLng:S.geoOn?S.tLng:null,
+        geoRad:S.geoOn?parseInt(document.getElementById('geo-radius').value):null};
+      await db().ref(`sessions/${sessId}`).set(sess);
+      toast('Sesión creada ✓','success');
+    }
+    S.sessId=sessId; S.sess=sess;
+    localStorage.setItem(LS_SESS,sessId);
+    renderQR(buildURL(sess),sess);
+    updateSessUI(sess);
+    listenAttendees(sessId);
+  }
+
+  function buildURL(sess){
+    const base=window.location.href.split('?')[0];
+    const p={view:'student',s:sess.id,c:sess.course,d:sess.dateIso,l:sess.label||''};
+    if(sess.geoOn&&sess.geoLat!==null){p.lat=sess.geoLat.toFixed(6);p.lng=sess.geoLng.toFixed(6);p.rad=sess.geoRad;}
+    return `${base}?${new URLSearchParams(p)}`;
+  }
+
+  function updateSessUI(sess){
+    document.getElementById('si-course').textContent=sess.course;
+    document.getElementById('si-date').textContent=`${fmtDate(sess.dateIso)}${sess.label?' — '+sess.label:''}`;
+    document.getElementById('sess-badge').textContent=`ID: ${sess.id}${sess.geoOn?' 📍':''}`;
+    document.getElementById('sess-info-display').classList.remove('hidden');
+    document.getElementById('sess-badge').classList.remove('hidden');
+    document.getElementById('cnt-session').textContent=sess.id.slice(0,6);
+  }
+
+  function renderQR(url,sess){
+    const box=document.getElementById('qr-display');
+    box.innerHTML='';
+    new QRCode(box,{text:url,width:200,height:200,correctLevel:QRCode.CorrectLevel.M});
+    document.getElementById('qr-hint').textContent='Alumnos escanean este código';
+    document.getElementById('qr-acts').style.display='flex';
+    S.qrUrl=url; S.sess=sess;
+  }
+
+  function listenAttendees(sessId){
+    if(S.liveRef) S.liveRef.off();
+    S.liveRef=db().ref(`attendees/${sessId}`);
+    S.liveRef.on('value',snap=>{
+      S.attendees=[];
+      snap.forEach(c=>S.attendees.push(c.val()));
+      S.attendees.sort((a,b)=>a.ms-b.ms);
+      renderTable();
+    });
+  }
+
+  function renderTable(){
+    const body=document.getElementById('at-body');
+    const q=(document.getElementById('search-input')?.value||'').toLowerCase();
+    if(!S.sessId){
+      body.innerHTML=`<div class="empty-state"><svg width="64" height="64" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><h3>Sin sesión activa</h3><p>Genera un QR para comenzar</p></div>`;
+      document.getElementById('cnt-present').textContent='0';
+      return;
+    }
+    let list=S.attendees;
+    if(q) list=list.filter(a=>a.name.toLowerCase().includes(q)||(a.matricula||'').toLowerCase().includes(q));
+    document.getElementById('cnt-present').textContent=S.attendees.length;
+    const last=S.attendees.slice(-1)[0];
+    document.getElementById('cnt-last').textContent=last?last.time:'—';
+    if(!list.length){
+      body.innerHTML=`<div class="empty-state"><svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><h3>${q?'Sin resultados':'Esperando alumnos…'}</h3><p>${q?'Prueba otro término':'Los alumnos aparecerán aquí al escanear el QR'}</p></div>`;
+      return;
+    }
+    body.innerHTML=list.map((a,i)=>{
+      const geo=a.geoVerified?`<span class="geo-yes">📍 Sí</span>`:`<span class="geo-no">—</span>`;
+      if(S.editId===a.id) return `<div class="at-row editing">
+        <div class="at-n">${i+1}</div>
+        <div><input type="text" id="en" value="${esc(a.name)}"></div>
+        <div><input type="text" id="em" value="${esc(a.matricula||'')}"></div>
+        <div class="at-cell">${a.time}</div><div>${geo}</div>
+        <div class="at-acts">
+          <button class="btn btn-primary btn-sm" onclick="App.saveEdit('${a.id}')">✓</button>
+          <button class="btn btn-ghost btn-sm" onclick="App.cancelEdit()">✗</button>
+        </div></div>`;
+      return `<div class="at-row">
+        <div class="at-n">${i+1}</div>
+        <div class="at-name-cell">${esc(a.name)}<span class="at-mat">${a.matricula?esc(a.matricula):''}</span></div>
+        <div class="at-cell">${esc(a.matricula||'—')}</div>
+        <div class="at-cell">${a.time}</div>
+        <div>${geo}</div>
+        <div class="at-acts">
+          <button class="btn-icon" onclick="App.startEdit('${a.id}')"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+          <button class="btn-icon" style="color:var(--red)" onclick="App.deleteA('${a.id}')"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        </div></div>`;
+    }).join('');
+  }
+
+  function startEdit(id){S.editId=id;renderTable();}
+  function cancelEdit(){S.editId=null;renderTable();}
+  async function saveEdit(id){
+    const name=document.getElementById('en').value.trim();
+    if(!name){toast('El nombre es requerido','error');return;}
+    const mat=document.getElementById('em').value.trim();
+    await db().ref(`attendees/${S.sessId}/${id}`).update({name,matricula:mat});
+    S.editId=null; toast('Actualizado ✓','success');
+  }
+  async function deleteA(id){
+    if(!confirm('¿Eliminar este registro?'))return;
+    await db().ref(`attendees/${S.sessId}/${id}`).remove();
+    toast('Eliminado','info');
+  }
+
+  function openAddModal(){
+    document.getElementById('modal-name').value='';
+    document.getElementById('modal-mat').value='';
+    document.getElementById('add-modal').classList.remove('hidden');
+    setTimeout(()=>document.getElementById('modal-name').focus(),100);
+  }
+  function closeAddModal(e){
+    if(!e||e.target===document.getElementById('add-modal'))
+      document.getElementById('add-modal').classList.add('hidden');
+  }
+  async function saveManual(){
+    const name=document.getElementById('modal-name').value.trim();
+    if(!name){toast('El nombre es requerido','error');return;}
+    if(!S.sessId){toast('Primero genera una sesión','error');return;}
+    const mat=document.getElementById('modal-mat').value.trim();
+    if(S.attendees.find(a=>a.name.toLowerCase()===name.toLowerCase())){toast('Nombre duplicado','error');return;}
+    const t=ts(),id=uid();
+    await db().ref(`attendees/${S.sessId}/${id}`).set({id,name,matricula:mat,date:t.date,time:t.time,ms:t.ms,geoVerified:false});
+    closeAddModal(); toast(`${name} agregado ✓`,'success');
+  }
+
+  async function clearSession(){
+    if(!confirm('¿Borrar todos los registros de esta sesión?'))return;
+    if(!S.sessId)return;
+    await db().ref(`attendees/${S.sessId}`).remove();
+    toast('Sesión limpiada','info');
+  }
+
+  function exportExcel(){
+    if(!S.sessId){toast('Genera una sesión primero','error');return;}
+    if(!S.attendees.length){toast('No hay registros aún','error');return;}
+    const sess=S.sess;
+    const rows=S.attendees.map((a,i)=>({'#':i+1,'Nombre':a.name,'Matrícula':a.matricula||'','Curso':sess.course,'Fecha':fmtDate(sess.dateIso),'Hora':a.time,'GPS':sess.geoOn?(a.geoVerified?'✓ Sí':'Manual'):'N/A'}));
+    const ws=XLSX.utils.json_to_sheet(rows);
+    ws['!cols']=[{wch:4},{wch:28},{wch:16},{wch:22},{wch:14},{wch:12},{wch:12}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'Asistencia');
+    const meta=[['Reporte de Asistencia'],['Curso',sess.course],['Fecha',fmtDate(sess.dateIso)],
+      sess.label?['Sesión',sess.label]:null,['Total',rows.length],['Generado',new Date().toLocaleString('es-MX')]].filter(Boolean);
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(meta),'Info');
+    XLSX.writeFile(wb,`asistencia-${sess.course.replace(/\s+/g,'-')}-${sess.dateIso}.xlsx`);
+    toast('Excel descargado ✓','success');
+  }
+
+  function showFullscreen(){
+    if(!S.sessId){toast('Primero genera una sesión','error');return;}
+    document.getElementById('qr-full').classList.remove('hidden');
+    const b=document.getElementById('qr-full-box'); b.innerHTML='';
+    new QRCode(b,{text:S.qrUrl,width:280,height:280,correctLevel:QRCode.CorrectLevel.M});
+    document.getElementById('qr-full-course').textContent=S.sess.course;
+    document.getElementById('qr-full-date').textContent=fmtDate(S.sess.dateIso)+(S.sess.label?' — '+S.sess.label:'');
+  }
+  function closeFullscreen(){document.getElementById('qr-full').classList.add('hidden');}
+  function downloadQR(){
+    const c=document.querySelector('#qr-display canvas');
+    if(!c){toast('Primero genera el QR','error');return;}
+    const a=document.createElement('a'); a.href=c.toDataURL('image/png');
+    a.download=`qr-${S.sess?.course||'clase'}-${S.sess?.dateIso||''}.png`; a.click();
+    toast('QR descargado','success');
+  }
+
+  function toggleGeo(){
+    S.geoOn=!S.geoOn;
+    document.getElementById('geo-sw').className='sw'+(S.geoOn?' on':'');
+    document.getElementById('geo-row').className='geo-row'+(S.geoOn?' on':'');
+    document.getElementById('geo-cfg').classList.toggle('hidden',!S.geoOn);
+  }
+  async function captureGeo(){
+    const btn=document.getElementById('geo-cap-btn');
+    const pill=document.getElementById('geo-pill');
+    const dot=document.getElementById('gdot');
+    const txt=document.getElementById('geo-txt');
+    btn.disabled=true;
+    pill.className='geo-pill loading'; dot.className='gdot blink'; txt.textContent='Obteniendo…';
+    try{
+      const loc=await geoPos();
+      S.tLat=loc.lat; S.tLng=loc.lng;
+      pill.className='geo-pill ok'; dot.className='gdot ok';
+      txt.textContent=`Capturada (±${Math.round(loc.acc)}m)`;
+      toast('Ubicación capturada ✓','success');
+    }catch(e){
+      pill.className='geo-pill err'; dot.className='gdot err';
+      txt.textContent='Permiso denegado'; toast('No se pudo obtener ubicación','error');
+    } finally{ btn.disabled=false; }
+  }
+
+  /* ─ STUDENT ─ */
+  function showStudentView(){
+    document.getElementById('teacher-view').classList.add('hidden');
+    document.getElementById('student-view').classList.remove('hidden');
+    const p=S.studentParams;
+    document.getElementById('s-course').textContent=p.course||'Clase';
+    document.getElementById('s-date').textContent=`${fmtDate(p.date)}${p.label?' — '+p.label:''}`;
+    document.title=`Asistencia — ${p.course||'Clase'}`;
+    if(p.geoLat!==null&&p.geoLng!==null) verifyGeo();
+    else{ S.studentGeoOk=true; showSForm(); }
+  }
+
+  function showSForm(){
+    ['s-geo-checking','s-geo-blocked','s-geo-denied','s-success'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+    document.getElementById('s-form').classList.remove('hidden');
+    setTimeout(()=>{ const i=document.getElementById('s-name'); if(i)i.focus(); },300);
+  }
+
+  async function verifyGeo(){
+    const p=S.studentParams;
+    ['s-form','s-success','s-geo-blocked','s-geo-denied'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+    document.getElementById('s-geo-checking').classList.remove('hidden');
+    try{
+      const loc=await geoPos();
+      const dist=haversine(p.geoLat,p.geoLng,loc.lat,loc.lng);
+      const rad=p.geoRad||50;
+      document.getElementById('s-geo-checking').classList.add('hidden');
+      if(dist<=rad){
+        S.studentGeoOk=true;
+        const badge=document.createElement('div');
+        badge.className='geo-ok-badge';
+        badge.innerHTML=`<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Verificado — ${Math.round(dist)}m del aula`;
+        const f=document.getElementById('s-form'); f.insertBefore(badge,f.firstChild);
+        showSForm();
+      } else {
+        S.studentGeoOk=false;
+        document.getElementById('s-geo-blocked').classList.remove('hidden');
+        document.getElementById('s-dist-msg').textContent=`Estás a ${Math.round(dist)}m — máximo: ${rad}m`;
+      }
+    }catch(e){
+      document.getElementById('s-geo-checking').classList.add('hidden');
+      if(e.code===1) document.getElementById('s-geo-denied').classList.remove('hidden');
+      else{ S.studentGeoOk=true; showSForm(); toast('GPS no disponible','info'); }
+    }
+  }
+
+  async function submitAttendance(){
+    if(!S.studentGeoOk){toast('Verificación pendiente','error');return;}
+    const name=document.getElementById('s-name').value.trim();
+    if(!name){ document.getElementById('s-name').style.borderColor='var(--red)'; setTimeout(()=>document.getElementById('s-name').style.borderColor='',1500); return; }
+    const mat=document.getElementById('s-mat').value.trim();
+    const t=ts(); const p=S.studentParams;
+    if(!p.sessId){ document.getElementById('s-form').innerHTML=`<div style="text-align:center;color:var(--red);padding:24px 0"><b>QR inválido</b><br><small>Escanea nuevamente</small></div>`; return; }
+
+    // Duplicate check
+    const dup=await db().ref(`attendees/${p.sessId}`).orderByChild('name').equalTo(name).once('value');
+    if(dup.exists()){ showSDuplicate(name); return; }
+
+    const btn=document.querySelector('.s-submit-btn');
+    if(btn){btn.disabled=true;btn.textContent='Registrando…';}
+    try{
+      const id=uid();
+      await db().ref(`attendees/${p.sessId}/${id}`).set({id,name,matricula:mat,date:t.date,time:t.time,ms:t.ms,geoVerified:S.studentGeoOk});
+      showSSuccess(name,t.time);
+    }catch(e){
+      toast('Error al guardar. Verifica tu conexión.','error');
+      if(btn){btn.disabled=false;btn.textContent='Marcar mi asistencia';}
+    }
+  }
+
+  function showSSuccess(name,time){
+    document.getElementById('s-form').classList.add('hidden');
+    const sw=document.getElementById('s-success'); sw.classList.remove('hidden');
+    document.getElementById('s-conf-name').textContent=name;
+    document.getElementById('s-conf-time').textContent=`Registrado a las ${time}`;
+    let s=8; const cd=setInterval(()=>{
+      s--; const el=document.getElementById('cd'); if(el)el.textContent=s;
+      if(s<=0){ clearInterval(cd); window.close();
+        document.getElementById('s-card').innerHTML=`<div style="text-align:center;padding:24px;color:var(--gray-500)"><svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="var(--green)" stroke-width="2" style="margin:0 auto 12px;display:block"><polyline points="20 6 9 17 4 12"/></svg><b style="color:var(--navy)">¡Todo listo!</b><br><small>Puedes cerrar esta pestaña</small></div>`;}
+    },1000);
+  }
+
+  function showSDuplicate(name){
+    document.getElementById('s-form').classList.add('hidden');
+    const sw=document.getElementById('s-success'); sw.classList.remove('hidden');
+    sw.innerHTML=`<div class="checkmark" style="background:linear-gradient(135deg,#f59e0b,#d97706)"><svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div><h2 style="color:var(--accent)">Ya registrado</h2><div class="s-confirmed-name">${esc(name)}</div><p>Tu asistencia ya fue registrada.</p><div class="countdown">Puedes cerrar esta ventana</div>`;
+  }
+
+  return {
+    init,generateSession,renderTable,
+    showFullscreen,closeFullscreen,downloadQR,
+    openAddModal,closeAddModal,saveManual,
+    startEdit,cancelEdit,saveEdit,deleteA,
+    clearSession,exportExcel,
+    submitAttendance,toggleGeo,captureGeo,
+  };
+})();
+
+/* ── Bootstrap ── */
+document.addEventListener('DOMContentLoaded',()=>{
+  if(Setup.autoStart()) App.init();
+  else document.getElementById('setup-view').classList.remove('hidden');
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ document.getElementById('qr-full').classList.add('hidden'); document.getElementById('add-modal').classList.add('hidden'); }
+  if(e.key==='Enter'&&!document.getElementById('add-modal').classList.contains('hidden')) App.saveManual();
+});
+</script>
+</body>
+</html>
